@@ -1,0 +1,22 @@
+# Never ship runtime data or secrets into the image
+.data/
+data/
+*.sqlite*
+*.db
+*.jsonl
+card_pepper.key
+.git/
+.gitignore
+site/
+docs/
+tests/
+bench/
+*.md
+!README.md
+Dockerfile
+fly.toml
+.dockerignore
+__pycache__/
+*.pyc
+.venv/
+venv/

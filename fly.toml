@@ -1,0 +1,33 @@
+# Virtual Wealth — Fly.io deployment
+# Deploy:  fly launch   (first time)  /  fly deploy   (updates)
+# Docs:    https://fly.io/docs
+
+app = "virtual-wealth-app"
+primary_region = "fra"
+
+[build]
+
+[env]
+  VW_HOST = "0.0.0.0"
+  VW_PORT = "8765"
+  VW_DATA_DIR = "/data"
+  VW_SECURE_COOKIES = "1"
+  VW_OPEN_BROWSER = "0"
+
+[http_service]
+  internal_port = 8765
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/api/products"
+
+[[mounts]]
+  source = "vw_data"
+  destination = "/data"

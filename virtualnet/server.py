@@ -2,7 +2,7 @@ import json, mimetypes, secrets, urllib.parse, webbrowser, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from http.cookies import SimpleCookie
 from pathlib import Path
-from .config import HOST, PORT, WEB
+from .config import HOST, PORT, WEB, SECURE_COOKIES, OPEN_BROWSER
 from .db import init_db
 from . import service, banking
 
@@ -10,6 +10,10 @@ SESSIONS={}
 OPERATOR_SESSIONS={}
 _RATE_ATTEMPTS={}
 _RATE_LOCK=threading.Lock()
+
+def _cookie_attrs():
+    # SameSite=Strict + HttpOnly always; Secure only behind HTTPS deployments.
+    return "HttpOnly; SameSite=Strict; Path=/" + ("; Secure" if SECURE_COOKIES else "")
 
 def current_user(handler):
     cookie=SimpleCookie(handler.headers.get("Cookie",""))
@@ -157,7 +161,7 @@ class Handler(BaseHTTPRequestHandler):
                     sid=cookie["vnet_session"].value
                     OPERATOR_SESSIONS.pop(sid,None)
                     SESSIONS.pop(sid,None)
-                self.send_response(200); self.send_header("Set-Cookie","vnet_session=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/")
+                self.send_response(200); self.send_header("Set-Cookie","vnet_session=; Max-Age=0; "+_cookie_attrs())
                 self.end_headers(); return
             if path=="/api/cards/recover":
                 if self.rate_limited("card-recovery",10):
@@ -207,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
             if path=="/api/logout":
                 cookie=SimpleCookie(self.headers.get("Cookie",""))
                 if "vnet_session" in cookie: SESSIONS.pop(cookie["vnet_session"].value,None)
-                self.send_response(200); self.send_header("Set-Cookie","vnet_session=; Max-Age=0; HttpOnly; SameSite=Strict")
+                self.send_response(200); self.send_header("Set-Cookie","vnet_session=; Max-Age=0; "+_cookie_attrs())
                 self.end_headers(); return
             if path=="/api/cards/issue":
                 self.send_json(service.issue_card(uid,data.get("brand","VISA"))); return
@@ -250,18 +254,21 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error":"خطأ داخلي: "+str(e)},500)
     def login_user(self,uid):
         sid=secrets.token_urlsafe(24); SESSIONS[sid]=uid
-        self.send_response(200); self.send_header("Set-Cookie",f"vnet_session={sid}; HttpOnly; SameSite=Strict; Path=/")
+        self.send_response(200); self.send_header("Set-Cookie",f"vnet_session={sid}; {_cookie_attrs()}")
         self.send_header("Content-Type","application/json; charset=utf-8")
         raw=json.dumps({"ok":True,"user_id":uid}).encode(); self.send_header("Content-Length",str(len(raw)))
         self.end_headers(); self.wfile.write(raw)
     def login_operator_user(self,operator_id):
         sid=secrets.token_urlsafe(24); OPERATOR_SESSIONS[sid]=operator_id
-        self.send_response(200); self.send_header("Set-Cookie",f"vnet_session={sid}; HttpOnly; SameSite=Strict; Path=/")
+        self.send_response(200); self.send_header("Set-Cookie",f"vnet_session={sid}; {_cookie_attrs()}")
         self.send_header("Content-Type","application/json; charset=utf-8")
         raw=json.dumps({"ok":True,"operator_id":operator_id}).encode(); self.send_header("Content-Length",str(len(raw)))
         self.end_headers(); self.wfile.write(raw)
 
-def run(open_browser=True):
+def run(open_browser=None):
+    # open_browser=None -> follow VW_OPEN_BROWSER env (default on locally, off in containers).
+    if open_browser is None:
+        open_browser = OPEN_BROWSER
     init_db()
     setup_token=service.create_operator_bootstrap_token()
     if setup_token:
