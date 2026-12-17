@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VirtualNet — لوحة المشغّل</title>
+  <link rel="stylesheet" href="/style.css?v=1.1">
+</head>
+<body>
+  <main class="wrap" style="max-width:900px;margin:36px auto;padding:20px">
+    <header class="store-head">
+      <a class="btn ghost small" href="/">العودة إلى المتجر</a>
+      <h1 style="margin-inline-start:auto">لوحة المشغّل</h1>
+    </header>
+    <div class="notice">تحديث الشحن متاح لحساب المشغّل فقط. في أول تشغيل، أدخل رمز الإعداد المطبوع في نافذة الخادم وأنشئ كلمة مرور قوية.</div>
+    <section class="grid2" style="margin-top:20px">
+      <form class="panel" id="setupForm">
+        <h3>الإعداد الأول</h3>
+        <label class="field"><span>رمز الإعداد لمرة واحدة</span><input name="token" autocomplete="off" required></label>
+        <label class="field"><span>اسم المشغّل</span><input name="username" autocomplete="username" required></label>
+        <label class="field"><span>كلمة المرور (12 حرفاً على الأقل)</span><input name="password" type="password" autocomplete="new-password" required></label>
+        <button class="btn block">إنشاء حساب المشغّل</button>
+      </form>
+      <form class="panel" id="loginForm">
+        <h3>تسجيل الدخول</h3>
+        <label class="field"><span>اسم المشغّل</span><input name="username" autocomplete="username" required></label>
+        <label class="field"><span>كلمة المرور</span><input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn block">دخول</button>
+      </form>
+    </section>
+    <section class="panel" id="prodPanel" style="margin-top:20px;display:none">
+      <div class="store-head"><h2>إنتاج البطاقات</h2><button class="btn small" id="refreshBatches">تحديث</button></div>
+      <p class="muted" style="font-size:12.5px;margin-bottom:14px">إصدار دفعات بطاقات مسبقة الدفع (عملية مكتب خلفي للمشغّل فقط). أسرار البطاقات ورموز الاستعادة تُصدَّر إلى ملف محلي داخل <code>data/exports/</code> ولا تظهر كاملة في اللوحة — تُعرض عينة 3 بطاقات فقط.</p>
+      <form id="bulkForm" class="grid2">
+        <label class="field"><span>عدد البطاقات</span><input name="count" type="number" min="1" max="1000000" value="100" required></label>
+        <label class="field"><span>الرصيد لكل بطاقة</span><input name="balance" type="number" min="1" step="0.01" value="100" required></label>
+        <label class="field"><span>العملة</span><select name="currency"><option>EGP</option><option>USD</option></select></label>
+        <label class="field"><span>النوع</span><select name="brand"><option>VISA</option><option>MASTERCARD</option></select></label>
+        <label class="field" style="grid-column:1/-1"><span>ملاحظة الدفعة (اختياري)</span><input name="note" placeholder="مثال: دفعة ديسمبر — فرع مدينة نصر"></label>
+        <button class="btn block" style="grid-column:1/-1">＋ إصدار الدفعة</button>
+      </form>
+      <div id="prodMsg" role="status" class="muted"></div>
+      <div id="batches"></div>
+    </section>
+    <section class="panel" style="margin-top:20px">
+      <div class="store-head"><h2>الطلبات</h2><button class="btn small" id="refresh">تحديث</button><button class="btn ghost small" id="logout">خروج</button></div>
+      <div id="message" role="status" class="muted"></div>
+      <div id="orders"></div>
+    </section>
+  </main>
+  <script src="/operator.js"></script>
+</body>
+</html>

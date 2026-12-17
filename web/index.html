@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VirtualNet — محاكاة مصرفية ومتجر رقمي افتراضي</title>
+<link rel="stylesheet" href="/style.css?v=1.1">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand" onclick="go('home')">🌐 <b>VirtualNet</b><span>عالمك الرقمي الافتراضي</span></div>
+  <nav>
+    <button class="navbtn" data-v="bank" onclick="go('bank')">🏦 البنك</button>
+    <button class="navbtn" data-v="store" onclick="go('store')">🛍️ المتجر</button>
+    <button class="navbtn" data-v="track" onclick="go('track')">📦 تتبع الطلب</button>
+  </nav>
+  <button class="cartbtn" onclick="toggleCart()">🛒 <span id="cartCount">0</span></button>
+</header>
+<main id="view" class="view"></main>
+
+<div id="cartDrawer" class="cart-drawer"></div>
+<div id="cartOverlay" class="cart-overlay" onclick="toggleCart(false)"></div>
+<div id="toast" class="toast"></div>
+<script src="/app.js?v=1.1"></script>
+</body></html>

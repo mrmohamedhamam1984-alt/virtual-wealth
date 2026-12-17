@@ -1,0 +1,30 @@
+# VirtualNet — runtime data (never commit these)
+data/
+
+# Database artifacts in case they ever land next to code
+*.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+
+# Card secrets and manifests (if a user ever exports outside data/)
+*.jsonl
+card_pepper.key
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor noise
+.vscode/
+.idea/
+*.swp

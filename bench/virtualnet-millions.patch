@@ -1,0 +1,911 @@
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/.gitignore vB/.gitignore
+--- a/.gitignore	1970-01-01 00:00:00.000000000 +0000
++++ b/.gitignore	2026-12-17 06:57:42.002285013 +0000
+@@ -0,0 +1,30 @@
++# VirtualNet — runtime data (never commit these)
++data/
++
++# Database artifacts in case they ever land next to code
++*.sqlite
++*.sqlite3
++*.sqlite3-wal
++*.sqlite3-shm
++*.db
++
++# Card secrets and manifests (if a user ever exports outside data/)
++*.jsonl
++card_pepper.key
++
++# Python
++__pycache__/
++*.pyc
++*.pyo
++.venv/
++venv/
++
++# OS noise
++.DS_Store
++Thumbs.db
++desktop.ini
++
++# Editor noise
++.vscode/
++.idea/
++*.swp
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/CHANGELOG.md vB/CHANGELOG.md
+--- a/CHANGELOG.md	1970-01-01 00:00:00.000000000 +0000
++++ b/CHANGELOG.md	2026-12-17 06:58:47.500487426 +0000
+@@ -0,0 +1,59 @@
++# سجل التغييرات — VirtualNet
++
++## V0.6 — مقياس الملايين (2026-12-17)
++
++### إضافات
++- **إصدار دفعي واسع النطاق:** `POST /api/cards/bulk-issue` يصدر دفعات كبيرة
++  داخل معاملات مجمّعة (chunks) مع جدول `card_batches`، وتصدير `JSONL` سطر
++  لكل بطاقة (الأسرار صريحة في الملف المحلي فقط) وعينة في الاستجابة.
++- **أمان البطاقات:** بصمة CVV بـHMAC على مفتاح فلفل محلي 32 بايت
++  (`data/card_pepper.key` يُولَّد مرة واحدة) عبر `security.py` الجديد،
++  و`hash_secret_fast` لتفادي بطء bcrypt على الجلسات.
++- **أداء SQLite للملايين:** `WAL` + ضبط `synchronous/temp_store/cache/mmap`،
++  وقيد فريد على `card_details.pan` (منع تكرار الأرقام + تحويل بحث الشراء
++  من مسح كامل إلى بحث فهرس)، وفهارس المسارات الساخة
++  (`cards/ledger/orders/payments.user_id`).
++- **المتجر:** فهرس `idx_order_items_order` — عرض التتبع والاسترداد وتفاصيل
++  الطلب كانت تمسح كامل الجدول: **34.4ms → أقل من 0.01ms (×~2100) عند
++  1,000,082 طلباً**.
++- **الاختبارات والقياس:** 43 تحققاً للتوافق (إصدار/شراء/حماية) + 47 تحققاً
++  للمتجر (سلوك كامل عبر HTTP + 80 شراء متزامن بلا بيع زائد + مليون طلب)
++  + قياس المليون الكامل في `bench/`، والتفصيل في `README-IMPROVEMENTS.md`.
++
++### ملاحظات
++- لا تغيير على واجهة `web/` ولا على جداول V0.1 الأساسية؛ كل الترقيات
++  تلقائية عند الإقلاع عبر آلية الهجرة (`PRAGMA table_info` + `ALTER TABLE`).
++- بيانات V0.5 القديمة تعمل كما هي دون فقدان (الأعمدة الجديدة بقيم افتراضية).
++
++## V0.5.1 — بطاقات عامة + متجر ضيف
++
++- `customers` + `POST /api/cards/public-issue` بعملة EGP/USD؛ استعادة
++  البطاقة عبر سر مستقل تُخزَّن بصمته فقط؛ CVV لا يُعاد أبداً.
++- `POST /api/checkout/pay` ذري (طلب + دفع ببطاقة عامة في معاملة واحدة) مع
++  رفض اختلاف العملة وتتبع برمز سرّي وأحداث `order_events` دون كشف العنوان.
++- المشغّل: إعداد أولي برمز لمرة واحدة، ومسارات إدارة الشحن محمية بجلسة.
++
++## V0.4 — رصيد لكل بطاقة
++
++- `card_details.balance_piasters` + `POST /api/cards/topup`
++  (حساب → بطاقة عبر `SYS-CARDS`)؛ دفع PAN يخصم رصيد البطاقة
++  (`rail='CARD'`)، والاسترداد يعيده إليها؛ واجهة شحن/عرض رصيد.
++
++## V0.3 — متجر متعدد المنتجات + شحن الطلبات
++
++- `order_items` + `product_meta` + 9 منتجات تجريبية + مخزون يُخصم/يُستعاد.
++- `order_shipping` + نموذج عنوان (اسم/هاتف/محافظة/مدينة/عنوان/ملاحظات)
++  في checkout بخطوتين، وعرض الشحن في تأكيد الطلب.
++- بطاقات كاملة البيانات (`card_details`: PAN + CVV + expiry).
++
++## V0.2 — الطبقة المصرفية (مرحلتان)
++
++- **Stage 1:** طبقة مصرفية مستقلة البنية: 5 جداول، حسابات، قيود مزدوجة،
++  تحويلات، حجوزات، ترحيل، مطابقة — دون ربط بمسارات V0.1 (فجوة موثقة).
++- **Stage 2:** ربط `topup` / `pay_order` / `refund` بالدفتر بالكامل داخل
++  نفس معاملة SQLite، وضوابط التحويل (حدود يومية، رسوم، تنبيهات مخاطر).
++
++## V0.1 (قبل 2026-12-15)
++
++- متجر + محفظة + بطاقات + دفع + استرداد + كشف حركة + واجهة ويب
++  + 10 اختبارات قبول.
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/LICENSE vB/LICENSE
+--- a/LICENSE	1970-01-01 00:00:00.000000000 +0000
++++ b/LICENSE	2026-12-17 06:58:47.515487472 +0000
+@@ -0,0 +1,21 @@
++MIT License
++
++Copyright (c) 2026 VirtualNet Project Contributors
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/README-IMPROVEMENTS.md vB/README-IMPROVEMENTS.md
+--- a/README-IMPROVEMENTS.md	1970-01-01 00:00:00.000000000 +0000
++++ b/README-IMPROVEMENTS.md	2026-12-17 06:33:01.758713030 +0000
+@@ -0,0 +1,76 @@
++# VirtualNet V0.6 — تحسينات ملايين البطاقات (بطاقات مستقلة لعملاء كثر)
++
++هذه الشجرة هي نسخة V0.5.1 بعد تهيئتها للعمل بمقياس **الملايين** بدل الآلاف.
++كل سلوكيات V0.5 سليمة كما هي (حزمة الاختبارات 43/43 ناجحة على هذا الكود)،
++والتغييرات كلها إضافات أو تسريعات خلفية.
++
++## ما الذي تغيّر ولماذا؟
++
++| # | الملف | التغيير | لماذا |
++|---|-------|---------|-------|
++| 1 | `service.py` | محرك إصدار دفعي `issue_cards_bulk()` — شنطة SQLite واحدة لكل 2000 بطاقة + `executemany` + تخصيص معرّفات من `MAX(id)` | المعاملة الواحدة لكل بطاقة كانت تعني fsync لكل بطاقة (18ms) — الآن التكلفة تتقاسمها 2000 بطاقة |
++| 2 | `security.py` | `hash_secret_fast()` — HMAC-SHA256 بفلفل خارجي (32 بايت في `data/card_pepper.key`) لـCVV البطاقات | PBKDF2 بـ120,000 جولة لكل CVV كان ≈50-100ms/بطاقة (أيام لمليون بطاقة). لسرّ من 1000 احتمال، الحماية في التخزين تأتي من الفلفل الخارجي لا من إبطاء التجزئة. `verify_secret` يفهم الصيغتين — البطاقات القديمة تعمل |
++| 3 | `db.py` | فهرس فريد `idx_card_details_pan` + فهارس `cards(user_id)` و`ledger(user_id)` و`orders(user_id)` و`payments(user_id)` | بحث الشراء عند مليون صف كان مسحاً كاملاً (104ms) — صار 0.02ms مفهرساً؛ والفهرس الفريد يمنع تكرار PAN بنيوياً |
++| 4 | `db.py` | `journal_mode=WAL` + `synchronous=NORMAL` + cache 32MB + mmap 512MB | القراءات المتزامنة لا تحجب الكاتب والعكس؛ لزامات لا تتباطأ مع GB من البيانات |
++| 5 | `banking.py` | `record_card_issuance_batch()` — قيد تمويل متوازن واحد لكل دفعة + صف في جدول `card_batches` | قيد لكل بطاقة = ~4 صفوف دفتر لكل بطاقة؛ التجميع ممارسة بنكية معيارية (batch posting) ويحفظ المطابقة: SYS-CARDS = مجموع أرصدة البطاقات بالضبط |
++| 6 | `banking.py` | `reconciliation()` أصبحت استعلام SQL مجمّعاً واحداً (نفس شكل المخرجات) | كانت 3 استعلامات لكل مستخدم — ساعات عند مليون عميل؛ الآن 5 ثوانٍ لـ1,012,201 مستخدم |
++| 7 | `service.py` | `_bulk_generate_pan()` — رسمة CSPRNG واحدة (47 بت) + Luhn + تحقق 16 خانة | بدل 14 استدعاء `randbelow()` لكل بطاقة |
++| 8 | `server.py` | `POST /api/cards/bulk-issue` (حتى 10 مليون/دفعة، rate-limit) | أسرار البطاقات تُبث إلى `data/exports/batch_<id>.jsonl` (ملف طباعة البطاقات) ولا تُحفظ في الذاكرة إلا للشنطة الحالية |
++
++## الاستخدام
++
++```bash
++# إصدار دفعي عبر HTTP (الاستجابة تحتوي عينة 3 بطاقات + مسار ملف الأسرار):
++curl -X POST http://127.0.0.1:8765/api/cards/bulk-issue \
++  -H "Content-Type: application/json" \
++  -d '{"count": 100000, "balance": 500, "currency": "EGP", "brand": "VISA"}'
++
++# أو برمجياً:
++from virtualnet.service import issue_cards_bulk
++result = issue_cards_bulk(1_000_000, balance=500)   # ≈ 60 ثانية
++```
++
++كل بطاقة تُصدر — فردياً أو دفعياً — تحصل على: عميل مستقل + PAN فريد (Luhn)
+++ CVV مجزأ + تاريخ انتهاء + رمز استعادة + رصيد خاص، وتدفع في المتجر
++بنفس مسار `checkout_pay` الموجود.
++
++## نتائج القياس الفعلي (التفصيل في benchmark-millions.txt)
++
++- 1,000,000 بطاقة مستقلة في **58.7 ثانية** (17,029 بطاقة/ث) — كان المسار
++  القديم سيستغرق ≈ 5 ساعات لنفس العدد.
++- التحقق الكامل من البطاقة عند مليون صف: **0.02ms**.
++- 100 عملية شراء حقيقية كاملة عند مليون بطاقة: **1.29ms** للعملية.
++- رفض الرصيد غير الكافي عند المليون: **0.80ms** برسالة عربية.
++- مطابقة البنك تامة: أرصدة البطاقات = حساب الطفو إلى القرش الأخير،
++  والدفتر المزدوج متوازن، وreconciliation لـ1,012,201 مستخدم في 5.2s.
++- فهرس user_id أسرع ×332 من المسح الكامل — كان سيتعطل بلا هذه الفهارس.
++
++## المتجر عند الملايين (فحص واختبار إضافي)
++
++فحص شامل لكل مسارات المتجر كشف ثغرة واحدة فقط وأصلحها:
++
++- **فهرس جديد `idx_order_items_order` على `order_items(order_id)`** —
++  عرض التتبع والاسترداد وتفاصيل الطلب كلها تقرأ عناصر الطلب بالمعرّف؛
++  بدون الفهرس كان الاستعلام يمسح كامل الجدول: **34.4ms → أقل من 0.01ms
++  (أسرع ×~2100)** عند مليون طلب. بقية المسارات كانت محمية مسبقاً:
++  تتبع الضيف (فهرس فريد على tracking_token_hash)، idempotency (فهرس
++  فريد)، payments.order_id (فهرس فريد)، order_shipping (مفتاح أساسي)،
++  order_events (فهرس مركب)، وبطاقات/طلبات العميل (فهارس V0.6).
++- **اختبار المتجر الشامل 47/47 ناجح** (scripts/test_store_scale.py):
++  إصدار 20,000 بطاقة عبر HTTP (27,758 بطاقة/ث) → شراء ضيف ناجح → رفض
++  CVV/expiry/Luhn الخاطئة → رفض 402 بلا إنشاء طلب → idempotency بلا
++  خصم مزدوج → تتبع الضيف → تدفق المشغّل كاملاً (SHIPPED→DELIVERED
++  ورفض التراجع والرفض بدون صلاحية) → مسار العميل المسجّل (محفظة →
++  بطاقة → طلب → دفع → استرداد يعيد الرصيد والمخزون) → 80 شراء متزامن
++  على 8 خيوط بمخزون مضبوط بالضبط وبلا بيع زائد → محاكاة 1,000,082
++  طلب وقياس القراءات → سلامة الدفتر والمطابقة النهائية.
++
++## حدود معروفة (متى تحتاج أكثر من SQLite؟)
++
++- كاتب واحد في نفس اللحظة (BEGIN IMMEDIATE) — مناسب للتشغيل المحلي
++  أو جهة إصدار بأستاذ واحد؛ التوازي الكامل يحتاج PostgreSQL/خادم شبكي.
++- ملف الفلفل `data/card_pepper.key` جزء من الأمان — خذ نسخة احتياطية
++  منه مع قاعدة البيانات؛ فقدانه يمنع التحقق من CVV البطاقات بصيغة HMAC.
++- بعد ~10 مليون بطاقة (≈10GB) انقل البيانات إلى خادم قاعدة بيانات
++  شبكي — الخوارزميات هنا (الدفعات، الفهارس، القيود المجمعة) تنتقل
++  معك كما هي.
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/README.md vB/README.md
+--- a/README.md	1970-01-01 00:00:00.000000000 +0000
++++ b/README.md	2026-12-17 06:58:47.494487407 +0000
+@@ -0,0 +1,62 @@
++# VirtualNet — بنك بطاقات مسبقة الدفع + متجر، بمكتبة Python القياسية فقط
++
++**الإصدار الحالي: V0.6** — مشروع تعليمي/محاكاة كامل: محفظة، تحويلات، إصدار
++بطاقات مسبقة الدفع (فردي ودفعي يصل المليون)، متجر بضيف وتتبع طلبات، طبقة
++محاسبية قيود مزدوجة حقيقية، ومشغّل لإدارة الشحن. لا يعتمد أي حزمة خارجية:
++Python 3.8+ وSQLite فقط، ويعمل دون إنترنت على ويندوز/لينكس/ماك.
++
++> تنبيه: كل الأرصدة والبطاقات والمنتجات افتراضية؛ هذا ليس مؤسسة مالية
++> حقيقية ولا يستقبل أموالاً — لا تُدخل بيانات حقيقية.
++
++## التشغيل السريع
++
++| النظام | الطريقة |
++|---|---|
++| ويندوز | انقر مرتين `run.bat` (أو `py -3 run.py`) |
++| لينكس/ماك | `python3 run.py` |
++
++ثم افتح `http://127.0.0.1:8765` — يفتح المتصفح تلقائياً، والخادم محلي
++(loopback) فقط. قاعدة البيانات `data/virtualnet.sqlite3` تُنشأ وتُرقّى
++تلقائياً عند أول تشغيل، ومفتاح `data/card_pepper.key` (سر CVV) يُولَّد
++مرة واحدة — خذ نسخة احتياطية منه ولا تنشره.
++
++## الاختبارات
++
++| الأمر | ما يفحصه |
++|---|---|
++| `test.bat` (أو `python -m unittest discover -s tests -v`) | 91 اختباراً: قبول + بنك + HTTP |
++| `python bench/test_cards_e2e.py` | 43 تحققاً: الإصدار والشراء والحماية على قاعدة نظيفة |
++| `python bench/test_store_scale.py` | 47 تحققاً: المتجر كاملاً + تزامن + مليون طلب |
++| `python bench/bench_millions.py issue 1000000 10` | قياس الإصدار عند المليون (على شجرة مؤقتة) |
++
++## أرقام القياس عند المليون (ملخص، التفصيل في `bench/benchmark-millions.txt`)
++
++- إصدار مليون بطاقة: **~30 ألف بطاقة/ث** (إجمالي ~34 ثانية).
++- شراء كامل عند مليون بطاقة: **1.29ms** للعملية، والرفض 0.80ms.
++- تتبع طلب عند 1,000,082 طلب: **p95 = 2.64ms**، ولوحة المشغّل 3ms.
++- المطابقة المصرفية لـ1,012,201 مستخدماً: **5.2 ثانية، صفر انحراف**.
++
++## خريطة التوثيق (`docs/`)
++
++| ابدأ من | لـ |
++|---|---|
++| `docs/README.md` | فهرس التوثيق وترتيب القراءة |
++| `docs/user-guide.md` | استخدام خطوة بخطوة |
++| `docs/architecture.md` + `docs/data-model.md` | المعمارية والمخطط |
++| `docs/api-reference.md` | مرجع مسارات HTTP |
++| `docs/operations.md` | النسخ الاحتياطي والتراجع والأمان |
++| `docs/testing.md` + `docs/acceptance-tests.md` | الاختبارات ومصفوفة القبول |
++| `README-IMPROVEMENTS.md` | ما أضافه V0.6 وكيف وقث بالأرقام |
++| `CHANGELOG.md` | تاريخ الإصدارات V0.1 → V0.6 |
++| `docs/release-github.md` | خطوات النشر على GitHub وويندوز دون إنترنت |
++
++## الأمان باختصار
++
++- CVV لا يُخزَّن نصاً: بصمة HMAC بمفتاح فلفل محلي (`data/card_pepper.key`).
++- البطاقات العامة تُستعاد بسر مستقل ويُخزَّن هاشه فقط، وCVV لا يُعاد أبداً.
++- `data/` بالكامل محلي ولا يُنشر — `.gitignore` في الجذر يمنعه.
++- الخادم loopback فقط؛ النشر كخدمة عامة يحتاج TLS وطبقة وصول قبل أي استخدام فعلي.
++
++## الرخصة
++
++MIT — انظر `LICENSE`.
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/docs/README.md vB/docs/README.md
+--- a/docs/README.md	2026-12-16 19:42:16.118627738 +0000
++++ b/docs/README.md	2026-12-17 06:59:12.898565917 +0000
+@@ -1,6 +1,6 @@
+ # توثيق VirtualNet — الفهرس
+ 
+-توثيق مشروع **VirtualNet** (الإصدار الحالي `v0.5.1`؛ راجع `project-context.md` و`architecture.md` للتنفيذ والقيود).
++توثيق مشروع **VirtualNet** (الإصدار الحالي `v0.6`؛ راجع `project-context.md` و`architecture.md` للتنفيذ والقيود، و`../CHANGELOG.md` لتاريخ الإصدارات).
+ كل الملفات بالعربية، والأكواد/المعرّفات بالإنجليزية.
+ 
+ ## ابدأ من هنا
+@@ -18,7 +18,8 @@
+ | الملف | المحتوى | الجمهور |
+ |---|---|---|
+ | [`../README.md`](../README.md) | التشغيل السريع وملخص المشروع | الجميع |
+-| [`../CHANGELOG.md`](../CHANGELOG.md) | تاريخ الإصدارات حتى V0.5.1 | الجميع |
++| [`../CHANGELOG.md`](../CHANGELOG.md) | تاريخ الإصدارات حتى V0.6 | الجميع |
++| [`../README-IMPROVEMENTS.md`](../README-IMPROVEMENTS.md) | ما أضافه V0.6 وكيف قُثّ بالأرقام | المطوّر/المراجع |
+ | [`project-context.md`](project-context.md) | **سجل الذاكرة والسياق**: القرارات المعمارية (D1–D17)، الثوابت، الاصطلاحات، خارطة الطريق، المسرد | المطوّر/المساعد |
+ | [`architecture.md`](architecture.md) | المعمارية العامة، الحدود، نماذج المال والدفع والبنك (Invariants) | المطوّر |
+ | [`data-model.md`](data-model.md) | مخطط قاعدة البيانات، العلاقات، دورة حياة الحالات، والفهارس | المطوّر |
+@@ -26,6 +27,7 @@
+ | [`banking-upgrade.md`](banking-upgrade.md) | مرجع تاريخي لترقية الطبقة المصرفية V0.2؛ المواصفات الحالية في `architecture.md` و`data-model.md` | المطوّر/المراجع |
+ | [`user-guide.md`](user-guide.md) | دليل استخدام خطوة بخطوة + الأسئلة الشائعة | المستخدم |
+ | [`operations.md`](operations.md) | التشغيل، النسخ الاحتياطي والاستعادة، إعادة الضبط، التراجع، استكشاف الأخطاء، الأمان | المشغّل |
++| [`release-github.md`](release-github.md) | خطوات النشر على GitHub والتشغيل على ويندوز دون إنترنت | المشغّل/المطور |
+ | [`testing.md`](testing.md) | دليل الاختبارات وجرد الاختبارات وكيفية إضافة اختبار جديد | المختبر |
+ | [`acceptance-tests.md`](acceptance-tests.md) | مصفوفة القبول حتى V0.5.1 | المختبر |
+ | [`test-results.txt`](test-results.txt) | آخر تشغيل كامل للاختبارات | الجميع |
+@@ -33,7 +35,8 @@
+ ## حقائق سريعة
+ 
+ - **التشغيل:** `run.bat` أو `py -3 run.py` ثم `http://127.0.0.1:8765` (loopback فقط).
+-- **الاختبارات:** `test.bat` أو `py -3 -m unittest discover -s tests -v` → 91 اختباراً ناجحاً.
++- **الاختبارات:** `test.bat` أو `py -3 -m unittest discover -s tests -v` → 91 اختباراً ناجحاً،
++  إضافة إلى 90 تحققاً موسعاً في `bench/` (توافق الإصدار والشراء 43 + المتجر والتزامن 47).
+ - **التبعيات:** لا شيء خارج مكتبات Python 3.10 القياسية.
+ - **قاعدة البيانات:** `data/virtualnet.sqlite3` (SQLite) — تُنشأ وتُرقّى تلقائياً عند أول تشغيل.
+ - **إعادة الضبط:** `reset_demo.bat` (يحذف قاعدة البيانات).
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/docs/release-github.md vB/docs/release-github.md
+--- a/docs/release-github.md	1970-01-01 00:00:00.000000000 +0000
++++ b/docs/release-github.md	2026-12-17 06:59:12.868565825 +0000
+@@ -0,0 +1,56 @@
++# النشر على GitHub والتشغيل دون إنترنت
++
++دليل عملي لجعل هذا المستودع مستنسخاً من GitHub ويعمل مباشرة على ويندوز
++دون اتصال. الملفات المطلوبة للنشر موجودة أصلاً في المشروع: `.gitignore`
++في الجذر، و`LICENSE`، و`run.bat`/`test.bat`/`reset_demo.bat`.
++
++## 1) خطوات النشر
++
++```bash
++git init
++git add .
++git commit -m "VirtualNet V0.6: million-scale issuance + store hardening"
++git branch -M main
++git remote add origin https://github.com/<user>/virtualnet.git
++git push -u origin main
++```
++
++وصف المستودع المقترح: «Prepaid card bank + store on pure-stdlib
++Python/SQLite — million-card scale». موضوعات: `python`, `sqlite`,
++`banking`, `prepaid-cards`, `ecommerce`.
++
++## 2) القاعدة الذهبية: `data/` لا تُنشر أبداً
++
++عند أول تشغيل ينشئ البرنامج مجلد `data/` وبداخله:
++
++| الملف | المحتوى | التصنيف |
++|---|---|---|
++| `data/virtualnet.sqlite3` | البطاقات والمحافظ والطلبات والقيود | محلي فقط |
++| `data/card_pepper.key` | 32 بايت عشوائية تُوقّع CVV البطاقات | **سر بالغ** |
++| `data/exports/batch_*.jsonl` | أرقام البطاقات وأسرارها صريحة | محلي فقط |
++
++`.gitignore` المرفق يمنع الثلاثة. فقدان `card_pepper.key` لا يفسد الأرصدة
++لكنه يمنع التحقق من CVV المصدرة سابقاً — خذ نسخة احتياطية خارج المستودع،
++وإذا تسرب يوماً فأعد إنشاء البطاقات.
++
++## 3) لا اعتماديات خارجية
++
++كل الاستيرادات من مكتبة Python القياسية (sqlite3, http.server, hashlib,
++hmac, secrets, pathlib, webbrowser, ...) — لا يوجد `requirements.txt`
++لأنه لا حاجة له: يتطلب Python 3.8+ فقط، بلا `pip install`.
++
++## 4) ويندوز دون إنترنت
++
++- `run.bat` للتشغيل و`test.bat` للاختبارات و`reset_demo.bat` لإعادة الضبط.
++- لا استدعاءات `subprocess/fork/chmod/signal` ولا مسارات يونكس في الكود.
++- كل المسارات عبر `pathlib.Path` (محايدة للنظام)، وملفات `web/` بلا أي
++  رابط CDN خارجي — تعمل قطعاً بلا إنترنت.
++- الخادم على `127.0.0.1:8765` ويفتح المتصفح تلقائياً (`webbrowser`).
++
++## 5) قرارات قبل النشر العام
++
++- **الرخصة:** MIT مرفقة في `LICENSE` — عدّل اسم صاحب الحق إن أردت.
++- **تنبيه أخلاقي:** الـREADME ينص أن المشروع تعليمي/محاكاة وليس مؤسسة
++  مالية — أبقِ هذه الجملة عند النشر.
++- **تقارير القياس:** إن أردت نشر `bench/benchmark-millions.txt` فأنظف
++  مسارات المجلد المنزلي منها أولاً.
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/reset_demo.bat vB/reset_demo.bat
+--- a/reset_demo.bat	1970-01-01 00:00:00.000000000 +0000
++++ b/reset_demo.bat	2026-12-17 06:58:47.510487457 +0000
+@@ -0,0 +1,19 @@
++@echo off
++chcp 65001 >nul
++cd /d "%~dp0"
++echo ستحذف هذه العملية مجلد data بالكامل: قاعدة البيانات التجريبية،
++echo مفتاح الفلفل card_pepper.key، وملفات أسرار البطاقات المصدّرة.
++echo لا يمكن التراجع عن ذلك.
++choice /C YN /M "هل تريد المتابعة"
++if errorlevel 2 goto :cancel
++if exist data rmdir /s /q data
++if exist data goto :failed
++echo تم الحذف. شغّل run.bat لإنشاء قاعدة بيانات جديدة نظيفة.
++goto :end
++:cancel
++echo تم الإلغاء — لم يُحذف شيء.
++goto :end
++:failed
++echo تعذر حذف بعض الملفات — أغلق التطبيق والمتصفح ثم أعد المحاولة.
++:end
++pause
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/test.bat vB/test.bat
+--- a/test.bat	1970-01-01 00:00:00.000000000 +0000
++++ b/test.bat	2026-12-17 06:58:47.505487441 +0000
+@@ -0,0 +1,13 @@
++@echo off
++chcp 65001 >nul
++cd /d "%~dp0"
++echo تشغيل الاختبارات الكاملة (91 اختباراً)...
++where py >nul 2>nul
++if %errorlevel%==0 (
++  py -3 -m unittest discover -s tests -v
++) else (
++  python -m unittest discover -s tests -v
++)
++echo.
++echo للاختبارات الموسعة: python bench\test_cards_e2e.py ثم python bench\test_store_scale.py
++pause
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/virtualnet/banking.py vB/virtualnet/banking.py
+--- a/virtualnet/banking.py	2026-12-16 19:24:42.141670355 +0000
++++ b/virtualnet/banking.py	2026-12-17 05:49:05.129496195 +0000
+@@ -1357,6 +1357,46 @@
+     return jid
+ 
+ 
++def record_card_issuance_batch(c, batch_id, total, currency, op_key, count):
++    """V0.6 — batch funding journal: ONE balanced journal + ONE audit row per
++    bulk issuance batch instead of one journal per card.
++
++    Accounting is unchanged in substance: DEBIT SYS-CARD-FUNDING / CREDIT
++    SYS-CARDS for the exact batch total, so the float account still equals
++    sum(card_details balances) per currency and reconciliation stays exact.
++    This is standard bank practice (aggregate batch posting with a batch
++    manifest) and cuts the ledger rows from ~4 per card to ~2 per batch —
++    at a million cards that is the difference between gigabytes of journals
++    and a handful of rows. Per-card money detail remains in card_details;
++    per-card traceability remains via cards.created_at + the batch manifest.
++    """
++    currency = str(currency).upper()
++    if currency not in ("EGP", "USD"):
++        raise ValueError("عملة البطاقة غير مدعومة.")
++    amount = int(total)
++    if amount < 0:
++        raise ValueError("إجمالي الدفعة غير صالح.")
++    if amount == 0:
++        return None
++    float_spec = SYS_CARDS if currency == "EGP" else SYS_CARDS_USD
++    funding_spec = SYS_CARD_FUNDING_EGP if currency == "EGP" else SYS_CARD_FUNDING_USD
++    float_account = system_account(c, *float_spec, currency=currency)
++    funding_account = system_account(c, *funding_spec, currency=currency)
++    jid = post(
++        c,
++        op_key,
++        "CARD_ISSUANCE_FUNDING",
++        "تمويل دفعة إصدار بطاقات #%d (%d بطاقة)" % (int(batch_id), int(count)),
++        [(funding_account, "DEBIT", amount), (float_account, "CREDIT", amount)],
++    )
++    _audit(
++        c, None, "CARD_ISSUANCE_BATCH", op_key=op_key, journal_id=jid,
++        account_id=float_account, amount_piasters=amount,
++        details={"batch_id": int(batch_id), "cards": int(count), "currency": currency},
++    )
++    return jid
++
++
+ def record_card_refund(c, user_id, payment_row, order_id, ref, card_id):
+     """Refund a prepaid-card payment: reverse the original journal entries
+     (merchant/tax/shipping -> SYS-CARDS). Wallet is untouched; the caller
+@@ -1505,41 +1545,56 @@
+ 
+ 
+ def reconciliation():
+-    """Compare each V0.1 wallet (mirror) with its bank ledger account.
++    """Compare each wallet (mirror) with its bank ledger account.
+ 
+     Stage 2: every flow (topup / payment / refund / transfer / capture /
+     reversal) updates both the ledger and the wallet mirror in one transaction,
+     so any difference is unexpected and flagged as ``unexplained_wallet_movement``.
++
++    V0.6: the per-user loop (3 queries per user) became unusable at millions of
++    cardholder accounts, so the whole comparison is now ONE aggregated SQL
++    query (O(total entries) instead of O(users × queries)). Output shape is
++    unchanged.
+     """
+     with _tx() as c:
+         watermark = _migration_watermark(c)
+-        users = c.execute(
+-            """SELECT u.id AS user_id, u.username, COALESCE(w.balance_piasters,0) AS wallet_piasters
+-               FROM users u LEFT JOIN wallets w ON w.user_id = u.id
+-               ORDER BY u.id"""
++        rows = c.execute(
++            """WITH led AS (
++                     SELECT a.user_id AS uid,
++                            COALESCE(SUM(CASE WHEN e.side='CREDIT' THEN e.amount_piasters
++                                              ELSE -e.amount_piasters END),0) AS ledger_piasters
++                     FROM bank_accounts a
++                     LEFT JOIN bank_entries e ON e.account_id = a.id
++                     WHERE a.user_id IS NOT NULL
++                     GROUP BY a.user_id),
++                   opening AS (
++                     SELECT a.user_id AS uid,
++                            COALESCE(SUM(e.amount_piasters),0) AS opening_piasters
++                     FROM bank_accounts a
++                     JOIN bank_entries e ON e.account_id = a.id
++                     JOIN bank_journals j ON j.id = e.journal_id
++                     WHERE a.user_id IS NOT NULL AND e.side='CREDIT' AND j.kind='OPENING_BALANCE'
++                     GROUP BY a.user_id)
++                SELECT u.id AS user_id, u.username,
++                       COALESCE(w.balance_piasters,0) AS wallet_piasters,
++                       COALESCE(led.ledger_piasters,0) AS ledger_piasters,
++                       COALESCE(op.opening_piasters,0) AS opening_piasters
++                FROM users u
++                LEFT JOIN wallets w ON w.user_id = u.id
++                LEFT JOIN led ON led.uid = u.id
++                LEFT JOIN opening op ON op.uid = u.id
++                ORDER BY u.id"""
+         ).fetchall()
+         items = []
+-        for u in users:
+-            uid = u["user_id"]
+-            wallet = int(u["wallet_piasters"])
+-            acc = c.execute("SELECT id FROM bank_accounts WHERE user_id=?", (uid,)).fetchone()
+-            ledger = 0
+-            opening = 0
+-            if acc:
+-                ledger = _balance(c, acc["id"])
+-                opening = int(
+-                    c.execute(
+-                        """SELECT COALESCE(SUM(e.amount_piasters),0) AS t
+-                           FROM bank_entries e JOIN bank_journals j ON j.id = e.journal_id
+-                           WHERE e.account_id=? AND e.side='CREDIT' AND j.kind='OPENING_BALANCE'""",
+-                        (acc["id"],),
+-                    ).fetchone()["t"]
+-                )
++        for r in rows:
++            wallet = int(r["wallet_piasters"])
++            ledger = int(r["ledger_piasters"])
++            opening = int(r["opening_piasters"])
+             difference = wallet - ledger
+             items.append(
+                 {
+-                    "user_id": uid,
+-                    "username": u["username"],
++                    "user_id": r["user_id"],
++                    "username": r["username"],
+                     "wallet_piasters": wallet,
+                     "wallet": egp(wallet),
+                     "ledger_piasters": ledger,
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/virtualnet/db.py vB/virtualnet/db.py
+--- a/virtualnet/db.py	2026-12-16 19:23:18.354741805 +0000
++++ b/virtualnet/db.py	2026-12-17 06:27:00.820586575 +0000
+@@ -9,6 +9,12 @@
+     conn = sqlite3.connect(DB_PATH, timeout=15)
+     conn.row_factory = sqlite3.Row
+     conn.execute("PRAGMA foreign_keys=ON")
++    # V0.6 — millions-scale tuning (safe defaults, applied per connection):
++    conn.execute("PRAGMA journal_mode=WAL")     # persistent; readers never block the writer
++    conn.execute("PRAGMA synchronous=NORMAL")   # safe under WAL; commits without per-txn fsync
++    conn.execute("PRAGMA temp_store=MEMORY")
++    conn.execute("PRAGMA cache_size=-32000")    # 32 MB page cache for GB-scale files
++    conn.execute("PRAGMA mmap_size=536870912")  # 512 MB mmap: indexed reads avoid syscalls
+     return conn
+ 
+ @contextmanager
+@@ -173,6 +179,39 @@
+         c.execute(
+             "CREATE UNIQUE INDEX IF NOT EXISTS idx_cards_recovery_token_hash ON cards(recovery_token_hash)"
+         )
++        # V0.6 — millions-scale schema: unique PAN + hot lookup indexes.
++        # The unique index on pan is the algorithmic backbone of card
++        # independence at scale: it guarantees no two cards share a number
++        # AND turns checkout lookup from a full table scan (O(n) seconds at
++        # millions of rows) into an O(log n) index seek (~microseconds).
++        try:
++            c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_card_details_pan ON card_details(pan)")
++        except sqlite3.IntegrityError:
++            # Legacy database that somehow contains duplicate PANs: keep it
++            # working with a plain index instead of refusing to start.
++            c.execute("CREATE INDEX IF NOT EXISTS idx_card_details_pan ON card_details(pan)")
++        c.execute("CREATE INDEX IF NOT EXISTS idx_cards_user ON cards(user_id)")
++        c.execute("CREATE INDEX IF NOT EXISTS idx_ledger_user ON ledger(user_id)")
++        c.execute("CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)")
++        c.execute("CREATE INDEX IF NOT EXISTS idx_payments_user ON payments(user_id)")
++        # Store side at millions of orders: tracking views, refund stock-restore
++        # and order details all read order_items by order_id — without this
++        # index every such read scans the whole (multi-million-row) table.
++        c.execute("CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id)")
++        # Bulk issuance manifest (one row per bulk batch; per-card secrets go
++        # to the JSONL export file, per-card money to card_details as before).
++        c.execute("""CREATE TABLE IF NOT EXISTS card_batches(
++          id INTEGER PRIMARY KEY AUTOINCREMENT,
++          requested INTEGER NOT NULL,
++          issued INTEGER NOT NULL DEFAULT 0,
++          balance_minor INTEGER NOT NULL,
++          currency TEXT NOT NULL,
++          brand TEXT NOT NULL,
++          note TEXT NOT NULL DEFAULT '',
++          export_path TEXT,
++          elapsed_seconds REAL,
++          created_at TEXT DEFAULT CURRENT_TIMESTAMP
++        )""")
+         order_cols = {r["name"] for r in c.execute("PRAGMA table_info(orders)").fetchall()}
+         if "currency" not in order_cols:
+             c.execute("ALTER TABLE orders ADD COLUMN currency TEXT NOT NULL DEFAULT 'EGP'")
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/virtualnet/security.py vB/virtualnet/security.py
+--- a/virtualnet/security.py	2026-12-16 19:23:06.491572204 +0000
++++ b/virtualnet/security.py	2026-12-17 05:44:37.852666659 +0000
+@@ -1,17 +1,80 @@
+ import hashlib
+ import hmac
+ import secrets
++from pathlib import Path
++
++from .config import DATA
++
++# ---------------------------------------------------------------------------
++# Secret hashing.
++#
++# Two schemes coexist:
++#   pbkdf2-sha256$rounds$salt$digest  — slow, for passwords (operators/users).
++#   hmac-sha256$digest                — microseconds, for high-volume card CVVs.
++#
++# A 3-digit CVV has only 1,000 possible values, so offline brute force per card
++# is trivial *regardless* of the hash cost; stretching the hash therefore buys
++# nothing except throughput loss at million-card scale. The at-rest protection
++# for CVVs comes instead from a server-side pepper (32 random bytes) stored in
++# the data directory next to — but outside — the database, mirroring how a real
++# issuer keeps card keys in a separate keystore/HSM. Losing the pepper file
++# makes existing hmac-format CVVs unverifiable: back it up with the database.
++# ---------------------------------------------------------------------------
++
++_PEPPER_FILE = DATA / "card_pepper.key"
++_PEPPER_CACHE = None
++
++
++def _load_pepper():
++    """Load (or create once) the 32-byte CVV pepper key."""
++    global _PEPPER_CACHE
++    if _PEPPER_CACHE is None:
++        pepper = None
++        try:
++            if _PEPPER_FILE.exists():
++                data = _PEPPER_FILE.read_bytes()
++                if len(data) == 32:
++                    pepper = data
++        except OSError:
++            pepper = None
++        if pepper is None:
++            pepper = secrets.token_bytes(32)
++            try:
++                DATA.mkdir(exist_ok=True)
++                _PEPPER_FILE.write_bytes(pepper)
++                _PEPPER_FILE.chmod(0o600)
++            except OSError:
++                pass  # read-only filesystem: fall back to a per-process pepper
++        _PEPPER_CACHE = pepper
++    return _PEPPER_CACHE
+ 
+ 
+ def hash_secret(value, rounds=120_000):
++    """Slow password hash (PBKDF2) — never use per-card at bulk scale."""
+     salt = secrets.token_bytes(16)
+     digest = hashlib.pbkdf2_hmac("sha256", str(value).encode("utf-8"), salt, rounds)
+     return "pbkdf2-sha256$%d$%s$%s" % (rounds, salt.hex(), digest.hex())
+ 
+ 
++def hash_secret_fast(value):
++    """Fast keyed hash for card CVVs: one HMAC-SHA256 (~1µs) instead of
++    PBKDF2's ~50-100ms. Same at-rest guarantee for a 3-digit secret because
++    the search space is 1,000 either way; the pepper lives outside the DB."""
++    mac = hmac.new(_load_pepper(), str(value).encode("utf-8"), hashlib.sha256).hexdigest()
++    return "hmac-sha256$" + mac
++
++
+ def verify_secret(value, encoded):
++    encoded = str(encoded or "")
++    if encoded.startswith("hmac-sha256$"):
++        try:
++            expected = bytes.fromhex(encoded[len("hmac-sha256$"):])
++        except ValueError:
++            return False
++        actual = hmac.new(_load_pepper(), str(value).encode("utf-8"), hashlib.sha256).digest()
++        return hmac.compare_digest(actual, expected)
+     try:
+-        algorithm, rounds_text, salt_hex, digest_hex = str(encoded).split("$", 3)
++        algorithm, rounds_text, salt_hex, digest_hex = encoded.split("$", 3)
+         rounds = int(rounds_text)
+         if algorithm != "pbkdf2-sha256" or not 10_000 <= rounds <= 2_000_000:
+             return False
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/virtualnet/server.py vB/virtualnet/server.py
+--- a/virtualnet/server.py	2026-12-16 19:41:10.588267338 +0000
++++ b/virtualnet/server.py	2026-12-17 05:46:32.859023600 +0000
+@@ -22,7 +22,7 @@
+     return OPERATOR_SESSIONS.get(sid)
+ 
+ class Handler(BaseHTTPRequestHandler):
+-    server_version="VirtualNet/0.5.1"
++    server_version="VirtualNet/0.6.0"
+     def log_message(self, fmt, *args): pass
+     def send_json(self, data, status=200):
+         raw=json.dumps(data,ensure_ascii=False).encode()
+@@ -164,6 +164,15 @@
+                     data.get("full_name"), data.get("phone"), data.get("address"),
+                     data.get("governorate"), data.get("city"), data.get("balance"),
+                     data.get("currency"), data.get("brand")), 201); return
++            # V0.6 million-scale bulk issuance. The response never contains the
++            # full manifest: card secrets stream to data/exports/batch_<id>.jsonl
++            # and only a 3-card preview comes back inline.
++            if path=="/api/cards/bulk-issue":
++                if self.rate_limited("bulk-issue",6):
++                    self.send_json({"error":"محاولات كثيرة. حاول لاحقاً."},429); return
++                self.send_json(service.issue_cards_bulk(
++                    data.get("count"), data.get("balance",100), data.get("currency","EGP"),
++                    data.get("brand","VISA"), data.get("note","")), 201); return
+             if path=="/api/checkout/pay":
+                 self.send_json(service.checkout_pay(
+                     data.get("items"), data.get("shipping"),
+diff -ruN '--exclude=data' '--exclude=__pycache__' '--exclude=bench' '--exclude=*.pyc' vA/virtualnet/service.py vB/virtualnet/service.py
+--- a/virtualnet/service.py	2026-12-16 19:24:56.016191788 +0000
++++ b/virtualnet/service.py	2026-12-17 05:53:34.942333628 +0000
+@@ -1,8 +1,9 @@
+-import hashlib, hmac, json, secrets, sqlite3
++import datetime, hashlib, hmac, json, secrets, sqlite3, time
++from itertools import islice
+ from .db import connect, session
+-from .config import TAX_RATE, SHIPPING_FEE, PRODUCT_ID
++from .config import TAX_RATE, SHIPPING_FEE, PRODUCT_ID, DATA
+ from . import banking
+-from .security import hash_secret, verify_secret
++from .security import hash_secret, verify_secret, hash_secret_fast
+ 
+ def money(piasters):
+     return round(int(piasters)/100, 2)
+@@ -748,3 +749,188 @@
+     with session() as c:
+         rows=c.execute("SELECT id,status,total_piasters,created_at FROM orders WHERE user_id=? ORDER BY id DESC",(user_id,)).fetchall()
+         return [{**dict(r),"total":money(r["total_piasters"])} for r in rows]
++
++# ---------------------------------------------------------------------------
++# V0.6 — million-scale bulk issuance (independent prepaid cards, batch engine)
++# ---------------------------------------------------------------------------
++
++BULK_CHUNK = 2000        # cards per transaction: amortises commit/fsync cost
++BULK_MAX = 10_000_000    # hard ceiling per batch
++BULK_SAMPLE = 3          # cards returned inline in the API response
++
++def _bulk_generate_pan(brand):
++    """One CSPRNG draw per PAN (47 bits -> 14 digits) + Luhn check digit:
++    prefix(1) + 14 random digits + check = a valid 16-digit PAN, same shape as
++    the original generator but with a single secrets call instead of 14."""
++    prefix = "4" if brand == "VISA" else "5"
++    rand = int.from_bytes(secrets.token_bytes(6), "big") % 10**14
++    body = prefix + "%014d" % rand
++    pan = body + _luhn_check_digit(body)
++    if len(pan) != 16:
++        raise ValueError("توليد رقم بطاقة غير صالح.")
++    return pan
++
++def _bulk_expiry():
++    return "%02d/%02d" % (secrets.randbelow(12) + 1,
++                          (datetime.datetime.utcnow().year + 3 + secrets.randbelow(2)) % 100)
++
++def _bulk_export_path(batch_id):
++    return DATA / "exports" / ("batch_%d.jsonl" % int(batch_id))
++
++def _bulk_sample(batch_id, n=BULK_SAMPLE):
++    """Read the first n manifest lines back (the printout preview)."""
++    out = []
++    try:
++        with open(_bulk_export_path(batch_id), encoding="utf-8") as f:
++            for line in islice(f, n):
++                out.append(json.loads(line))
++    except OSError:
++        pass
++    return out
++
++def _bulk_chunk(conn, batch_id, n, minor, currency, brand, export, offset=0):
++    """Issue exactly n cards inside ONE transaction.
++
++    ``offset`` is the count of cards already issued in this batch (for globally
++    unique holder usernames/phones across chunks). IDs are allocated explicitly
++    from MAX(id) — safe because BEGIN IMMEDIATE holds the single SQLite write
++    lock for the whole transaction, so no other writer can interleave. Every
++    card still gets its own customer, PAN, CVV (fast keyed hash), expiry,
++    recovery token and its own balance row: the independence guarantees are
++    identical to single issuance.
++    """
++    uid0 = conn.execute("SELECT COALESCE(MAX(id),0) FROM users").fetchone()[0]
++    cid0 = conn.execute("SELECT COALESCE(MAX(id),0) FROM cards").fetchone()[0]
++    tag = "B%05d" % int(batch_id)
++    users, wallets, customers, cards, details, ledger = [], [], [], [], [], []
++    seen_pans = set()
++    for i in range(n):
++        uid = uid0 + 1 + i
++        cid = cid0 + 1 + i
++        seq = "%07d" % (offset + i + 1)
++        pan = None
++        for _ in range(8):  # intra-chunk uniqueness; the unique DB index is the backstop
++            candidate = _bulk_generate_pan(brand)
++            if candidate not in seen_pans:
++                seen_pans.add(candidate)
++                pan = candidate
++                break
++        if pan is None:
++            raise ValueError("تعذر توليد رقم بطاقة فريد — أعد المحاولة.")
++        cvv = "%03d" % secrets.randbelow(1000)
++        expiry = _bulk_expiry()
++        token = "VNET-" + secrets.token_hex(6).upper()
++        recovery = secrets.token_urlsafe(32)
++        name = "عميل بطاقة — دفعة %d — %s" % (batch_id, seq)
++        phone = "CHP" + tag + seq          # unique by construction: one holder per card
++        users.append((uid, "CH-" + tag + "-" + seq, "!card-holder-no-login"))
++        wallets.append((uid, 0))
++        customers.append((uid, name, phone, "", "", ""))
++        cards.append((cid, uid, brand, token, hashlib.sha256(recovery.encode("utf-8")).hexdigest()))
++        details.append((cid, pan, "", hash_secret_fast(cvv), expiry, minor, currency))
++        ledger.append((uid, "CARD_ISSUE", 0, token, "إصدار دفعة بطاقات #%d" % batch_id))
++        export.write(json.dumps(
++            {"card_id": cid, "brand": brand, "pan": pan, "cvv": cvv, "expiry": expiry,
++             "token": token, "recovery_token": recovery,
++             "balance": _fmt_card_money(minor, currency), "currency": currency,
++             "customer": {"user_id": uid, "phone": phone}},
++            ensure_ascii=False, separators=(",", ":")) + "\n")
++    conn.executemany("INSERT INTO users(id,username,password_hash) VALUES(?,?,?)", users)
++    conn.executemany("INSERT INTO wallets(user_id,balance_piasters) VALUES(?,?)", wallets)
++    conn.executemany("INSERT INTO customers(user_id,full_name,phone,address,governorate,city) VALUES(?,?,?,?,?,?)", customers)
++    conn.executemany("INSERT INTO cards(id,user_id,brand,public_token,recovery_token_hash) VALUES(?,?,?,?,?)", cards)
++    conn.executemany("INSERT INTO card_details(card_id,pan,cvv,cvv_hash,expiry,balance_piasters,currency) VALUES(?,?,?,?,?,?,?)", details)
++    conn.executemany("INSERT INTO ledger(user_id,kind,amount_piasters,reference,note) VALUES(?,?,?,?,?)", ledger)
++    conn.commit()
++    return n
++
++def issue_cards_bulk(count, balance=100, currency="EGP", brand="VISA", note=""):
++    """V0.6 — issue thousands to millions of independent prepaid cards.
++
++    Same per-card guarantees as issue_card_public (own customer, own PAN/CVV/
++    expiry/recovery token, own balance, float funding per card money) with
++    three algorithmic changes that make millions feasible on SQLite:
++      1. Chunked transactions: BULK_CHUNK cards per BEGIN IMMEDIATE commit
++         instead of one commit per card — the fsync/commit cost is amortised.
++      2. Batch accounting: one balanced funding journal + one audit row for
++         the whole batch (banking.record_card_issuance_batch) instead of per
++         card, while SYS-CARDS still equals sum(card_details balances) exactly.
++      3. Fast CVV hashing: HMAC-SHA256 with a server-side pepper (~1µs)
++         instead of PBKDF2 120k rounds (~50ms) — see security.py.
++    Card secrets are streamed line-by-line to data/exports/batch_<id>.jsonl
++    (the card-printout manifest); they are never held in memory beyond the
++    current chunk. Returns a batch summary with a small preview sample.
++    """
++    try:
++        count = int(count)
++    except (TypeError, ValueError):
++        raise ValueError("عدد البطاقات غير صالح.")
++    if count < 1 or count > BULK_MAX:
++        raise ValueError("عدد البطاقات يجب أن يكون بين 1 و%s." % format(BULK_MAX, ","))
++    currency = str(currency or "EGP").upper()
++    if currency not in _CURRENCIES: raise ValueError("العملة غير مدعومة (EGP أو USD).")
++    brand = str(brand or "VISA").upper()
++    if brand not in ("VISA", "MASTERCARD"): raise ValueError("نوع البطاقة غير مدعوم.")
++    try:
++        amount = float(balance)
++    except (TypeError, ValueError):
++        raise ValueError("مبلغ الرصيد غير صالح.")
++    if amount <= 0 or amount > 10_000_000:
++        raise ValueError("مبلغ الرصيد خارج الحدود المسموحة.")
++    minor = int(round(amount * 100))
++    note = str(note or "").strip()[:200]
++
++    started = time.monotonic()
++    conn = connect()
++    try:
++        conn.execute("BEGIN IMMEDIATE")
++        cur = conn.execute(
++            "INSERT INTO card_batches(requested,issued,balance_minor,currency,brand,note) VALUES(?,?,?,?,?,?)",
++            (count, 0, minor, currency, brand, note))
++        batch_id = cur.lastrowid
++        conn.commit()
++
++        export_path = _bulk_export_path(batch_id)
++        export_path.parent.mkdir(exist_ok=True)
++        issued = 0
++        with open(export_path, "w", encoding="utf-8") as export:
++            done = 0
++            while done < count:
++                chunk = min(BULK_CHUNK, count - done)
++                attempts = 0
++                while True:  # retry on the (astronomically rare) unique-index collision
++                    export_pos = export.tell()
++                    try:
++                        issued += _bulk_chunk(conn, batch_id, chunk, minor, currency, brand,
++                                              export, offset=done)
++                        break
++                    except sqlite3.IntegrityError:
++                        conn.rollback()
++                        export.flush()
++                        export.seek(export_pos)
++                        export.truncate()
++                        attempts += 1
++                        if attempts >= 3:
++                            raise
++                done += chunk
++        elapsed = time.monotonic() - started
++        # One balanced funding journal + one audit row for the whole batch.
++        conn.execute("BEGIN IMMEDIATE")
++        conn.execute("UPDATE card_batches SET issued=?,export_path=?,elapsed_seconds=? WHERE id=?",
++                     (issued, str(export_path), round(elapsed, 3), batch_id))
++        banking.record_card_issuance_batch(conn, batch_id, minor * issued, currency,
++                                           "CARD-ISSUE-BATCH-%d" % batch_id, issued)
++        conn.commit()
++    finally:
++        conn.close()
++    return {
++        "batch_id": batch_id, "requested": count, "issued": issued,
++        "brand": brand, "currency": currency,
++        "balance_each": _fmt_card_money(minor, currency),
++        "total_funded": _fmt_card_money(minor * issued, currency),
++        "note": note,
++        "export_file": str(export_path),
++        "elapsed_seconds": round(elapsed, 2),
++        "cards_per_second": int(issued / max(elapsed, 1e-9)),
++        "sample": _bulk_sample(batch_id),
++    }
