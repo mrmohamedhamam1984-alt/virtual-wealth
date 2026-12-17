@@ -1,33 +1,38 @@
-# Virtual Wealth — Fly.io deployment
-# Deploy:  fly launch   (first time)  /  fly deploy   (updates)
-# Docs:    https://fly.io/docs
+# fly.toml app configuration file generated for virtual-wealth on 2026-12-17T09:00:28Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
 
-app = "virtual-wealth"
-primary_region = "fra"
+app = 'virtual-wealth'
+primary_region = 'fra'
 
 [build]
-
 [env]
-  VW_HOST = "0.0.0.0"
-  VW_PORT = "8765"
-  VW_DATA_DIR = "/data"
-  VW_SECURE_COOKIES = "1"
-  VW_OPEN_BROWSER = "0"
+  VW_DATA_DIR = '/data'
+  VW_HOST = '0.0.0.0'
+  VW_OPEN_BROWSER = '0'
+  VW_PORT = '8765'
+  VW_SECURE_COOKIES = '1'
+
+[[mounts]]
+  source = 'data'
+  destination = '/data'
 
 [http_service]
   internal_port = 8765
   force_https = true
-  auto_stop_machines = "stop"
+  auto_stop_machines = 'stop'
   auto_start_machines = true
   min_machines_running = 0
 
   [[http_service.checks]]
-    interval = "30s"
-    timeout = "5s"
-    grace_period = "10s"
-    method = "GET"
-    path = "/api/products"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '10s'
+    method = 'GET'
+    path = '/api/products'
 
-[[mounts]]
-  source = "data"
-  destination = "/data"
+[[vm]]
+  memory = '1gb'
+  cpu_kind = 'shared'
+  cpus = 1
