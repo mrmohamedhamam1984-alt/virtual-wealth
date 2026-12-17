@@ -2,7 +2,7 @@
 # Deploy:  fly launch   (first time)  /  fly deploy   (updates)
 # Docs:    https://fly.io/docs
 
-app = "virtual-wealth-app"
+app = "virtual-wealth"
 primary_region = "fra"
 
 [build]
@@ -29,5 +29,5 @@ primary_region = "fra"
     path = "/api/products"
 
 [[mounts]]
-  source = "vw_data"
+  source = "data"
   destination = "/data"
