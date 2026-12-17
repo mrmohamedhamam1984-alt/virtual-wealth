@@ -23,7 +23,12 @@ server is loopback-only. The database `data/virtualnet.sqlite3` is created and
 migrated automatically on first run, and the `data/card_pepper.key` (CVV
 secret) is generated once — back it up and never publish it.
 
-## Tests
+## Try it & Tests
+
+- **Cloud demo:** [Open Virtual Wealth](https://virtual-wealth.fly.dev) — try the
+  wallet, cards, store and order tracking right in your browser, no install.
+- **Local run:** `python3 run.py` — works fully offline.
+- **Automated tests:**
 
 | Command | What it checks |
 |---|---|
