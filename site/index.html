@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Virtual Wealth — عِش حياة الثراء افتراضياً</title>
+<meta name="description" content="Virtual Wealth V0.7 — عالم اقتصادي افتراضي: بنك بطاقات مسبقة الدفع + متجر رقمي + تتبع طلبات. محاكاة تعليمية كاملة بـ Python وSQLite فقط.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== Language toggle ===== -->
+<div class="lang-toggle" id="langToggle">
+  <button data-lang="ar" class="active">عربي</button>
+  <button data-lang="en">EN</button>
+</div>
+
+<!-- ===== NAV ===== -->
+<nav class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top">
+      <span class="brand-mark">◈</span>
+      <span class="brand-name" data-i18n="brand">Virtual Wealth</span>
+    </a>
+    <div class="nav-links">
+      <a href="#features" data-i18n="nav_features">المميزات</a>
+      <a href="#screens" data-i18n="nav_screens">الشاشات</a>
+      <a href="#run" data-i18n="nav_run">التشغيل</a>
+      <a href="https://github.com/mrmohamedhamam1984-alt/virtual-wealth" target="_blank" rel="noopener" class="nav-gh">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ===== HERO ===== -->
+<header class="hero" id="top">
+  <div class="hero-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="grid-lines"></div>
+  </div>
+  <div class="hero-inner">
+    <div class="hero-badge"><span class="pulse"></span> <span data-i18n="badge">V0.7 Beta — إصدار تجريبي</span></div>
+    <h1 class="hero-title" data-i18n-html="hero_title">عِش حياة الثراء <em>افتراضياً</em></h1>
+    <p class="hero-sub" data-i18n="hero_sub">عالم اقتصادي افتراضي. أنشئ بطاقتك، تسوّق، ادفع، وتابع طلباتك — كل ذلك داخل محاكاة تعليمية كاملة.</p>
+    <div class="hero-tags">
+      <span class="tag">Virtual Bank</span>
+      <span class="tag">Digital Store</span>
+      <span class="tag tag-gold" data-i18n="tag_economy">YOUR VIRTUAL ECONOMY</span>
+    </div>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="https://github.com/mrmohamedhamam1984-alt/virtual-wealth" target="_blank" rel="noopener" data-i18n="cta_code">استكشف الكود المصدري</a>
+      <a class="btn btn-ghost" href="#run" data-i18n="cta_run">شغّله على جهازك</a>
+    </div>
+    <div class="hero-stats">
+      <div class="stat"><strong>1M+</strong><span data-i18n="stat_cards">بطاقة قابلة للإصدار</span></div>
+      <div class="stat"><strong>~30K</strong><span data-i18n="stat_speed">بطاقة / ثانية</span></div>
+      <div class="stat"><strong>0</strong><span data-i18n="stat_deps">حزم خارجية</span></div>
+      <div class="stat"><strong>91+</strong><span data-i18n="stat_tests">اختباراً آلياً</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- ===== MARQUEE ===== -->
+<div class="marquee" dir="ltr">
+  <div class="marquee-track">
+    <span>Banking</span><i>◆</i><span>Shopping</span><i>◆</i><span>Payments</span><i>◆</i><span>Tracking</span><i>◆</i><span>Wallet</span><i>◆</i><span>Transfers</span><i>◆</i><span>Cards</span><i>◆</i>
+    <span>Banking</span><i>◆</i><span>Shopping</span><i>◆</i><span>Payments</span><i>◆</i><span>Tracking</span><i>◆</i><span>Wallet</span><i>◆</i><span>Transfers</span><i>◆</i><span>Cards</span><i>◆</i>
+  </div>
+</div>
+
+<!-- ===== FEATURES ===== -->
+<section class="section" id="features">
+  <div class="section-head">
+    <span class="eyebrow" data-i18n="feat_eyebrow">One world. Many possibilities.</span>
+    <h2 data-i18n="feat_title">ثلاثة عوالم، اقتصاد واحد</h2>
+  </div>
+  <div class="cards">
+    <article class="card">
+      <div class="card-icon">🏦</div>
+      <h3 data-i18n="bank_title">البنك</h3>
+      <p data-i18n="bank_desc">محفظة وأرصدة وتحويلات فورية، مع طبقة محاسبية بقيود مزدوجة حقيقية — كل عملية مالية موثقة كقيد محاسبي.</p>
+      <ul>
+        <li data-i18n="bank_l1">محفظة برصيد وعمليات</li>
+        <li data-i18n="bank_l2">تحويلات بين المستخدمين</li>
+        <li data-i18n="bank_l3">دفتر أستاذ مزدوج</li>
+      </ul>
+    </article>
+    <article class="card card-gold">
+      <div class="card-icon">💳</div>
+      <h3 data-i18n="cards_title">البطاقات</h3>
+      <p data-i18n="cards_desc">إصدار بطاقات مسبقة الدفع فردياً أو دفعات تصل إلى مليون بطاقة، مع استعادة آمنة عبر سر مستقل وإدارة بعد الاستعادة.</p>
+      <ul>
+        <li data-i18n="cards_l1">إصدار فردي ودفعي</li>
+        <li data-i18n="cards_l2">CVV ببصمة HMAC — لا يُخزَّن نصاً</li>
+        <li data-i18n="cards_l3">شحن وإلغاء بعد الاستعادة</li>
+      </ul>
+    </article>
+    <article class="card">
+      <div class="card-icon">🛒</div>
+      <h3 data-i18n="store_title">المتجر</h3>
+      <p data-i18n="store_desc">متجر منتجات كامل بسلة منزلقة وضيوف وطلبات وتتبع لحظي — مصمم ليعمل بسلاسة عند مليون طلب.</p>
+      <ul>
+        <li data-i18n="store_l1">سلة وطلبات وتتبع</li>
+        <li data-i18n="store_l2">دفع بالبطاقة أو المحفظة</li>
+        <li data-i18n="store_l3">p95 تتبع = 2.64ms عند مليون طلب</li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<!-- ===== SCREENSHOTS ===== -->
+<section class="section section-alt" id="screens">
+  <div class="section-head">
+    <span class="eyebrow" data-i18n="scr_eyebrow">Inside the world</span>
+    <h2 data-i18n="scr_title">شاهد العالم من الداخل</h2>
+  </div>
+  <div class="screens">
+    <figure class="screen">
+      <div class="screen-frame">
+        <div class="screen-bar"><i></i><i></i><i></i></div>
+        <div class="screen-body mock-wallet">
+          <div class="mock-row"><span data-i18n="mock_balance">الرصيد</span><strong>1,250.00</strong></div>
+          <div class="mock-row"><span data-i18n="mock_card">بطاقتك</span><strong>•••• 4821</strong></div>
+          <div class="mock-row"><span data-i18n="mock_last">آخر عملية</span><strong>−45.00</strong></div>
+        </div>
+      </div>
+      <figcaption data-i18n="scr_wallet">المحفظة والبطاقة</figcaption>
+    </figure>
+    <figure class="screen">
+      <div class="screen-frame">
+        <div class="screen-bar"><i></i><i></i><i></i></div>
+        <div class="screen-body mock-store">
+          <div class="mock-product"><b>سماعات لاسلكية</b><span>120.00</span></div>
+          <div class="mock-product"><b>ساعة ذكية</b><span>340.00</span></div>
+          <div class="mock-product"><b>حقيبة سفر</b><span>95.00</span></div>
+        </div>
+      </div>
+      <figcaption data-i18n="scr_store">المتجر والسلة</figcaption>
+    </figure>
+    <figure class="screen">
+      <div class="screen-frame">
+        <div class="screen-bar"><i></i><i></i><i></i></div>
+        <div class="screen-body mock-ops">
+          <div class="mock-row"><span data-i18n="mock_issued">بطاقات مصدرة</span><strong>1,000,000</strong></div>
+          <div class="mock-row"><span data-i18n="mock_batches">دفعات الإنتاج</span><strong>10</strong></div>
+          <div class="mock-row"><span data-i18n="mock_status">الحالة</span><strong class="ok">● Live</strong></div>
+        </div>
+      </div>
+      <figcaption data-i18n="scr_ops">لوحة المشغّل</figcaption>
+    </figure>
+  </div>
+  <p class="screens-note" data-i18n="scr_note">نماذج تصورية — شغّل التطبيق محلياً لرؤية الواجهة الحقيقية.</p>
+</section>
+
+<!-- ===== RUN ===== -->
+<section class="section" id="run">
+  <div class="section-head">
+    <span class="eyebrow" data-i18n="run_eyebrow">Zero friction</span>
+    <h2 data-i18n="run_title">شغّله في أقل من دقيقة</h2>
+  </div>
+  <div class="run-grid">
+    <div class="run-step">
+      <span class="step-num">1</span>
+      <h3 data-i18n="run_s1t">ثبّت Python 3.8+</h3>
+      <p data-i18n="run_s1d">لا حاجة لأي حزم خارجية — المكتبة القياسية وSQLite فقط.</p>
+    </div>
+    <div class="run-step">
+      <span class="step-num">2</span>
+      <h3 data-i18n="run_s2t">شغّل الأمر</h3>
+      <div class="code-block" dir="ltr"><code>python3 run.py</code></div>
+      <p data-i18n="run_s2d">أو على ويندوز: انقر مرتين <code>run.bat</code></p>
+    </div>
+    <div class="run-step">
+      <span class="step-num">3</span>
+      <h3 data-i18n="run_s3t">افتح المتصفح</h3>
+      <div class="code-block" dir="ltr"><code>http://127.0.0.1:8765</code></div>
+      <p data-i18n="run_s3d">يعمل محلياً فقط (loopback) — لا إنترنت مطلوب.</p>
+    </div>
+  </div>
+  <div class="run-links">
+    <a class="btn btn-primary" href="https://github.com/mrmohamedhamam1984-alt/virtual-wealth" target="_blank" rel="noopener" data-i18n="cta_repo">المستودع على GitHub</a>
+    <a class="btn btn-ghost" href="https://github.com/mrmohamedhamam1984-alt/virtual-wealth/blob/main/docs/user-guide.md" target="_blank" rel="noopener" data-i18n="cta_guide">دليل المستخدم</a>
+    <a class="btn btn-ghost" href="https://github.com/mrmohamedhamam1984-alt/virtual-wealth/blob/main/docs/architecture.md" target="_blank" rel="noopener" data-i18n="cta_arch">المعمارية</a>
+  </div>
+</section>
+
+<!-- ===== DISCLAIMER ===== -->
+<section class="disclaimer">
+  <div class="disclaimer-inner">
+    <span class="disclaimer-icon">⚠</span>
+    <p data-i18n="disclaimer">هذا مشروع تعليمي/محاكاة. جميع الأرصدة والبطاقات والمنتجات افتراضية — ليس مؤسسة مالية حقيقية ولا يستقبل أموالاً. لا تُدخل بيانات حقيقية.</p>
+  </div>
+</section>
+
+<!-- ===== FOOTER ===== -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <span class="brand-mark">◈</span> <strong>Virtual Wealth</strong>
+      <p class="footer-tag" data-i18n="footer_tag">عِش حياة الثراء افتراضياً — Live the wealth life, virtually.</p>
+    </div>
+    <div class="footer-links">
+      <a href="https://github.com/mrmohamedhamam1984-alt/virtual-wealth" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/mrmohamedhamam1984-alt/virtual-wealth/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-i18n="fl_changelog">سجل الإصدارات</a>
+      <a href="https://github.com/mrmohamedhamam1984-alt/virtual-wealth/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+    </div>
+  </div>
+  <p class="footer-copy">© 2026 Virtual Wealth — V0.7 Beta · Python + SQLite</p>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
